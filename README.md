@@ -45,6 +45,32 @@ Sprache: Deutsch oder Englisch, je nach Gerät; im Hauptmenü umschaltbar.
 Musik: `music/theme.mp3` (siehe `music/LIESMICH.md`); ohne Datei bleibt es still.
 Auf dem Handy: Neigen steuert – das Licht rollt wie eine Kugel über den Bildschirm, die Haltung beim Rundenstart gilt als waagerecht; Tippen löst die Schockwelle aus. Im Menü auf „Steuerung: Finger“ umschaltbar (dann steuert der Finger, Doppeltipp = Schockwelle).
 
+## Turnier 1 gegen 1 (online)
+
+- **Turnier 1 gegen 1** im Hauptmenü (oder direkt `turnier.html`) → Namen eingeben → **Raum erstellen**, den Code oder Link schicken. Der Gast tritt per Code bei.
+- Der Host zieht 4 zufällige Minigames aus 12. Jeder Spielsieg zählt einen Punkt; wer zuerst 3 hat, gewinnt. Bei 2:2 entscheidet ein fünftes, noch nicht gespieltes Spiel.
+- **Revanche** zieht möglichst andere Spiele. **Training gegen den Bot** spielt das Turnier allein; `turnier.html?spiel=MGT05` startet mit einem bestimmten Spiel.
+- Steuerung: Maus und Tastatur (Klick, Leertaste, Shift, WASD oder Pfeiltasten, je nach Spiel). Vor jedem Spiel stehen Ziel und Steuerung auf einer Karte.
+- Technik wie bei „Mit Freunden“: PeerJS/WebRTC, der Host simuliert, der Gast schickt nur Eingaben.
+
+| Kennung | Spiel | Sieg |
+| --- | --- | --- |
+| MGT01 | Schlingenduell | mehr Punkte nach 60 s |
+| MGT02 | Kometenball | zuerst 5 Tore |
+| MGT03 | Revierfieber | mehr Fläche nach 75 s |
+| MGT04 | Funkenraub | mehr Funken nach 60 s |
+| MGT05 | Lichtsumo | 2 Runden |
+| MGT06 | Spiegelpfad | wer sich zuerst vertut, verliert |
+| MGT07 | Schweiffalle | 2 Runden |
+| MGT08 | Orbitduell | zuerst 3 Treffer |
+| MGT09 | Kernjagd | zuerst 20 s Tragzeit |
+| MGT10 | Lichtseil | Knoten auf die eigene Seite |
+| MGT11 | Pulswurf | zuerst 3 Treffer |
+| MGT12 | Pulsfalle | 2 Runden |
+
+Quellen: `src/turnier.html` (Ablauf, Netz, Anzeige) und `src/turnier-spiele.js` (die 12 Spiele); `node build.mjs` baut `turnier.html`.
+Musik pro Spiel: `music/turnier/` – Dateinamen und Suno-Prompts stehen in `music/turnier/LIESMICH.md`.
+
 ## Arena-Server einrichten
 
 Der Server (`server/server.js`, Node.js + WebSocket) simuliert die Welt mit 30 Takten pro Sekunde und schickt jedem Licht 15-mal pro Sekunde nur den Ausschnitt um sich herum. Er liefert unter seiner eigenen Adresse auch das Spiel aus.

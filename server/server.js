@@ -31,6 +31,8 @@ try {
   page = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8')
     .replace('<head>', '<head><script>window.LS_SERVER_URL = location.origin.replace(/^http/, "ws");</script>');
 } catch (e) { console.warn('index.html nicht gefunden – nur WebSocket-Betrieb'); }
+let tourPage = null;
+try { tourPage = fs.readFileSync(path.join(__dirname, '..', 'turnier.html'), 'utf8'); } catch (e) {}
 
 const server = http.createServer((req, res) => {
   const url = (req.url || '/').split('?')[0];
@@ -40,7 +42,7 @@ const server = http.createServer((req, res) => {
   }
   if (url === '/health') { res.writeHead(200); return res.end('ok'); }
   // Musik für die vom Server ausgelieferte Spielseite
-  const mm = /^\/music\/([a-z0-9_-]+\.(mp3|ogg))$/.exec(url);
+  const mm = /^\/music\/((?:turnier\/)?[A-Za-z0-9_-]+\.(mp3|ogg))$/.exec(url);
   if (mm) {
     const file = path.join(__dirname, '..', 'music', mm[1]);
     return fs.stat(file, (err, st) => {
@@ -48,6 +50,10 @@ const server = http.createServer((req, res) => {
       res.writeHead(200, { 'content-type': mm[2] === 'mp3' ? 'audio/mpeg' : 'audio/ogg', 'content-length': st.size, 'cache-control': 'public, max-age=86400' });
       fs.createReadStream(file).pipe(res);
     });
+  }
+  if (url === '/turnier.html' && tourPage) {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });
+    return res.end(tourPage);
   }
   if ((url === '/' || url === '/index.html') && page) {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' });

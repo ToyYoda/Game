@@ -1,12 +1,16 @@
-// Baut index.html (eigenständige Seite) aus src/lichtschlinge.html und src/sim.js
+// Baut die eigenständigen Seiten: index.html (Lichtschlinge) und turnier.html (Turnier 1:1)
 import { readFileSync, writeFileSync } from 'node:fs';
 const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
-let src = read('./src/lichtschlinge.html');
-const tag = '<script src="sim.js"></script>';
-if (!src.includes(tag)) throw new Error('sim.js-Einbindung fehlt');
-src = src.replace(tag, () => '<script>\n' + read('./src/sim.js') + '</script>');
-const cut = src.indexOf('</style>') + 8;
-const html = `<!doctype html>
+
+function page(srcFile, scripts, outFile) {
+  let src = read(srcFile);
+  for (const name of scripts) {
+    const tag = `<script src="${name}"></script>`;
+    if (!src.includes(tag)) throw new Error(name + '-Einbindung fehlt in ' + srcFile);
+    src = src.replace(tag, () => '<script>\n' + read('./src/' + name) + '</script>');
+  }
+  const cut = src.indexOf('</style>') + 8;
+  const html = `<!doctype html>
 <html lang="de">
 <head>
 <meta charset="utf-8">
@@ -16,5 +20,9 @@ ${src.slice(0, cut)}
 <body>${src.slice(cut)}</body>
 </html>
 `;
-writeFileSync(new URL('./index.html', import.meta.url), html);
-console.log('index.html geschrieben', html.length, 'Bytes');
+  writeFileSync(new URL(outFile, import.meta.url), html);
+  console.log(outFile.slice(2), 'geschrieben', html.length, 'Bytes');
+}
+
+page('./src/lichtschlinge.html', ['sim.js'], './index.html');
+page('./src/turnier.html', ['turnier-spiele.js'], './turnier.html');
