@@ -1,0 +1,952 @@
+<title>Lichtschlinge · Turnier</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;800&family=Chakra+Petch:wght@400;600&display=swap">
+<style>
+/* Turnier 1:1 – gleicher Neon-Look wie Lichtschlinge. Spieler 1 cyan, Spieler 2 pink. */
+:root {
+  --void: #06040f; --ink: #ece8ff; --mute: #8f86b8; --lumen: #4ff0ff; --rose: #ff4fa8; --amber: #ffd84f;
+  --glass: rgba(16, 10, 36, .8); --line: rgba(143, 134, 184, .35);
+  --p0: #4ff0ff; --p1: #ff4fa8;
+  --f-display: "Unbounded", "Arial Black", system-ui, sans-serif;
+  --f-ui: "Chakra Petch", ui-monospace, "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; overflow: hidden; background: var(--void); color: var(--ink); font-family: var(--f-ui); user-select: none; -webkit-user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+body.playing { cursor: crosshair; }
+
+#hud {
+  position: fixed; inset: 0 0 auto 0; z-index: 3; display: grid; grid-template-columns: 1fr auto 1fr; align-items: start; gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px));
+  pointer-events: none; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity .3s;
+}
+body.ingame #hud { opacity: 1; }
+.side { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.side.r { text-align: right; align-items: flex-end; }
+.side .nm { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 22ch; }
+.side .val { font-family: var(--f-display); font-weight: 800; font-size: clamp(20px, 3.4vw, 30px); line-height: 1.1; }
+.side.l .nm, .side.l .val { color: var(--p0); text-shadow: 0 0 14px rgba(79,240,255,.5); }
+.side.r .nm, .side.r .val { color: var(--p1); text-shadow: 0 0 14px rgba(255,79,168,.5); }
+.mid { text-align: center; }
+#hud-game { font-size: 11px; letter-spacing: .2em; text-transform: uppercase; color: var(--mute); }
+#hud-mid { font-family: var(--f-display); font-weight: 500; font-size: clamp(16px, 2.4vw, 22px); color: var(--amber); }
+.strip { display: flex; gap: 6px; justify-content: center; margin-top: 4px; }
+.strip span { width: 22px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.12); }
+.strip span.cur { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+.strip span.w0 { background: var(--p0); box-shadow: 0 0 8px var(--p0); }
+.strip span.w1 { background: var(--p1); box-shadow: 0 0 8px var(--p1); }
+.tour { font-family: var(--f-display); font-weight: 800; font-size: 13px; color: var(--ink); margin-top: 2px; }
+
+.overlay {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 5;
+  padding: 16px max(16px, env(safe-area-inset-right, 0px)) 16px max(16px, env(safe-area-inset-left, 0px)); transition: opacity .3s;
+}
+.overlay.off { opacity: 0; pointer-events: none; }
+.panel {
+  display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center;
+  width: 100%; max-width: 560px; max-height: 100%; overflow: auto; box-sizing: border-box;
+  padding: 30px 28px 26px; border-radius: 22px; background: var(--glass);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(79, 240, 255, .18); box-shadow: 0 0 60px rgba(255, 79, 168, .12), inset 0 0 40px rgba(79, 240, 255, .05);
+}
+.panel.wide { max-width: 760px; }
+h1 {
+  margin: 0; font-family: var(--f-display); font-weight: 800; line-height: .95; font-size: clamp(32px, 7.5vw, 60px);
+  background: linear-gradient(100deg, var(--lumen) 10%, var(--rose) 55%, var(--amber) 95%);
+  -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 22px rgba(255, 79, 168, .45));
+}
+h2 { margin: 0; font-family: var(--f-display); font-weight: 800; font-size: clamp(24px, 5.5vw, 40px); color: var(--lumen); text-shadow: 0 0 24px rgba(79,240,255,.6); text-wrap: balance; }
+h2.p1 { color: var(--rose); text-shadow: 0 0 24px rgba(255,79,168,.6); }
+h2.gold { color: var(--amber); text-shadow: 0 0 24px rgba(255,216,79,.6); }
+.kicker { font-size: 12px; letter-spacing: .24em; text-transform: uppercase; color: var(--mute); margin: 0; }
+.lead { margin: 0; max-width: 46ch; line-height: 1.5; font-size: 16px; text-wrap: pretty; }
+.ctrl { margin: 0; padding: 10px 16px; border-radius: 12px; background: rgba(255,216,79,.08); color: var(--amber); font-weight: 600; font-size: 15px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; align-items: center; width: 100%; }
+button.go, button.alt {
+  font-family: var(--f-display); font-weight: 800; font-size: 15px; letter-spacing: .12em; text-transform: uppercase;
+  border-radius: 999px; padding: 14px 28px; cursor: pointer; transition: transform .12s, box-shadow .12s, opacity .2s;
+}
+button.go { color: var(--void); background: var(--lumen); border: 0; box-shadow: 0 0 26px rgba(79, 240, 255, .55); }
+button.go:hover { transform: scale(1.05); }
+button.alt { color: var(--lumen); background: transparent; border: 1.5px solid rgba(79, 240, 255, .55); }
+button.alt:hover { transform: scale(1.05); background: rgba(79, 240, 255, .08); }
+button.go:disabled, button.alt:disabled { opacity: .35; cursor: default; transform: none; }
+button.link { font: 600 13px var(--f-ui); letter-spacing: .06em; color: var(--mute); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; padding: 4px; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+.small { font-size: 12px; color: var(--mute); margin: 0; letter-spacing: .04em; }
+.field-wrap { display: flex; flex-direction: column; gap: 6px; width: 100%; text-align: left; }
+input.field {
+  font: 600 16px var(--f-ui); color: var(--ink); background: rgba(255,255,255,.06); border: 1px solid var(--line);
+  border-radius: 12px; padding: 12px 14px; width: 100%; box-sizing: border-box; min-width: 0; user-select: text; -webkit-user-select: text;
+}
+#code-in { font-family: var(--f-display); text-transform: uppercase; letter-spacing: .3em; text-align: center; }
+.join, .invite { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; width: 100%; }
+.invite input { font-size: 13px; }
+button.copy { font: 600 13px var(--f-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--void); background: var(--amber); border: 0; border-radius: 12px; padding: 0 16px; cursor: pointer; }
+.or { display: flex; align-items: center; gap: 12px; width: 100%; color: var(--mute); font-size: 12px; letter-spacing: .2em; text-transform: uppercase; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.status { min-height: 1.4em; margin: 0; color: var(--rose); font-size: 14px; line-height: 1.4; max-width: 42ch; }
+.status.ok { color: var(--mute); }
+.roomcode { font-family: var(--f-display); font-weight: 800; font-size: clamp(30px, 8vw, 44px); letter-spacing: .22em; color: var(--amber); text-shadow: 0 0 22px rgba(255,216,79,.45); }
+.vs { display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: center; width: 100%; }
+.vs .pn { font-family: var(--f-display); font-weight: 800; font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs .pn.a { color: var(--p0); text-align: right; } .vs .pn.b { color: var(--p1); text-align: left; }
+.vs .pn.wait { color: var(--mute); font-weight: 500; animation: blink 1.2s steps(2) infinite; }
+.vs .x { color: var(--mute); font-size: 12px; letter-spacing: .2em; }
+.score { font-family: var(--f-display); font-weight: 800; font-size: clamp(44px, 11vw, 76px); line-height: 1; font-variant-numeric: tabular-nums; }
+.score .a { color: var(--p0); text-shadow: 0 0 26px rgba(79,240,255,.5); } .score .b { color: var(--p1); text-shadow: 0 0 26px rgba(255,79,168,.5); }
+.score .c { color: var(--mute); padding: 0 .2em; }
+.ready { display: flex; gap: 18px; justify-content: center; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; color: var(--mute); }
+.ready .ok0 { color: var(--p0); } .ready .ok1 { color: var(--p1); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 10px; width: 100%; }
+.card {
+  border-radius: 14px; padding: 14px 10px; border: 1px solid rgba(255,216,79,.35); background: rgba(255,216,79,.06);
+  display: flex; flex-direction: column; gap: 6px; align-items: center; opacity: 0; transform: translateY(14px) scale(.9);
+  animation: deal .45s cubic-bezier(.2,1.4,.4,1) forwards;
+}
+.card .id { font-size: 11px; letter-spacing: .2em; color: var(--mute); }
+.card .gn { font-family: var(--f-display); font-weight: 800; font-size: 16px; color: var(--amber); }
+.card .wn { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+.card.w0 { border-color: var(--p0); background: rgba(79,240,255,.08); } .card.w0 .wn { color: var(--p0); }
+.card.w1 { border-color: var(--p1); background: rgba(255,79,168,.08); } .card.w1 .wn { color: var(--p1); }
+.card.skip { opacity: .35 !important; }
+@keyframes deal { to { opacity: 1; transform: none; } }
+@keyframes blink { 50% { opacity: .35; } }
+#count { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; z-index: 4; pointer-events: none;
+  font-family: var(--f-display); font-weight: 800; font-size: clamp(90px, 22vw, 200px); color: var(--amber); text-shadow: 0 0 50px rgba(255,216,79,.6); }
+#mute {
+  position: fixed; z-index: 6; padding: 0; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: var(--glass); color: var(--mute); font: 600 11px var(--f-ui); cursor: pointer;
+}
+body.playing #mute { opacity: .35; }
+@media (max-width: 520px) { .panel { padding: 24px 16px 20px; gap: 12px; } button.go, button.alt { padding: 12px 20px; font-size: 13px; } }
+@media (prefers-reduced-motion: reduce) { .card { animation-duration: .01s; } .vs .pn.wait { animation: none; } }
+</style>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div class="side l"><span class="nm" id="hud-n0">—</span><span class="val" id="hud-a">0</span></div>
+  <div class="mid">
+    <div id="hud-game">—</div>
+    <div id="hud-mid">—</div>
+    <div class="strip" id="hud-strip"></div>
+    <div class="tour" id="hud-tour">0 : 0</div>
+  </div>
+  <div class="side r"><span class="nm" id="hud-n1">—</span><span class="val" id="hud-b">0</span></div>
+</div>
+<div id="count" hidden></div>
+
+<div id="start" class="overlay">
+  <div class="panel">
+    <p class="kicker">Lichtschlinge</p>
+    <h1 data-i18n="title">Turnier</h1>
+    <p class="lead" data-i18n="start.lead">Zwei Lichter, vier zufällige Minigames aus zwölf. Wer zuerst drei gewinnt, holt das Turnier. Steht es 2:2, entscheidet ein fünftes Spiel.</p>
+    <label class="field-wrap"><span class="small" data-i18n="name">Dein Name</span>
+      <input class="field" id="name-in" maxlength="14" autocomplete="nickname" placeholder="Name"></label>
+    <button class="go" id="host" type="button" data-i18n="host">Raum erstellen</button>
+    <div class="or" data-i18n="or">oder beitreten</div>
+    <div class="join">
+      <input class="field" id="code-in" maxlength="5" autocomplete="off" placeholder="CODE" aria-label="Raum-Code">
+      <button class="alt" id="join" type="button" data-i18n="join">Beitreten</button>
+    </div>
+    <p class="status" id="start-status" role="status"></p>
+    <div class="row">
+      <button class="link" id="train" type="button" data-i18n="train">Training gegen den Bot</button>
+      <button class="link" id="lang" type="button" data-i18n="lang">English</button>
+      <button class="link" id="back" type="button" data-i18n="back">Zurück zu Lichtschlinge</button>
+    </div>
+  </div>
+</div>
+
+<div id="lobby" class="overlay off">
+  <div class="panel">
+    <p class="kicker" data-i18n="lobby.code">Raum-Code</p>
+    <div class="roomcode" id="room-code">-----</div>
+    <div class="invite" id="invite">
+      <input class="field" id="invite-link" readonly aria-label="Einladungslink">
+      <button class="copy" id="copy" type="button" data-i18n="copy">Kopieren</button>
+    </div>
+    <div class="vs"><span class="pn a" id="lob-a">—</span><span class="x">VS</span><span class="pn b" id="lob-b">—</span></div>
+    <button class="go" id="go" type="button" data-i18n="lobby.go">Turnier starten</button>
+    <p class="status ok" id="lobby-status" role="status"></p>
+    <button class="link" id="leave" type="button" data-i18n="leave">Raum verlassen</button>
+  </div>
+</div>
+
+<div id="draw" class="overlay off">
+  <div class="panel wide">
+    <p class="kicker" id="draw-kicker" data-i18n="draw.kicker">Die Ziehung</p>
+    <h2 class="gold" id="draw-title" data-i18n="draw.title">Eure vier Spiele</h2>
+    <div class="cards" id="draw-cards"></div>
+  </div>
+</div>
+
+<div id="intro" class="overlay off">
+  <div class="panel">
+    <p class="kicker" id="intro-kicker">Spiel 1 von 4</p>
+    <h2 id="intro-name">—</h2>
+    <p class="lead" id="intro-goal"></p>
+    <p class="ctrl" id="intro-ctrl"></p>
+    <div class="ready"><span id="rd0">—</span><span id="rd1">—</span></div>
+    <button class="go" id="ready" type="button" data-i18n="ready">Bereit</button>
+    <p class="small" id="intro-auto"></p>
+  </div>
+</div>
+
+<div id="res" class="overlay off">
+  <div class="panel">
+    <p class="kicker" id="res-kicker">—</p>
+    <h2 id="res-title">—</h2>
+    <div class="score"><span class="a" id="res-a">0</span><span class="c">:</span><span class="b" id="res-b">0</span></div>
+    <p class="small" id="res-next"></p>
+  </div>
+</div>
+
+<div id="final" class="overlay off">
+  <div class="panel wide">
+    <p class="kicker" data-i18n="final.kicker">Turniersieg</p>
+    <h2 id="final-title">—</h2>
+    <div class="score"><span class="a" id="fin-a">0</span><span class="c">:</span><span class="b" id="fin-b">0</span></div>
+    <div class="cards" id="final-cards"></div>
+    <p class="status ok" id="final-note"></p>
+    <div class="row">
+      <button class="go" id="rematch" type="button" data-i18n="rematch">Revanche</button>
+      <button class="alt" id="to-menu" type="button" data-i18n="menu">Menü</button>
+    </div>
+  </div>
+</div>
+
+<button id="mute" type="button" aria-label="Ton">TON</button>
+
+<script src="turnier-spiele.js"></script>
+<script>
+'use strict';
+const { AW, AH, HUE, games: GAMES, util: U } = window.MGT;
+const GAME = Object.fromEntries(GAMES.map(g => [g.id, g]));
+const $ = id => document.getElementById(id);
+const clamp = U.clamp, rand = U.rand, TAU = Math.PI * 2;
+
+// ---------- Sprache ----------
+const I18N = {
+  de: {
+    title: 'Turnier', 'start.lead': 'Zwei Lichter, vier zufällige Minigames aus zwölf. Wer zuerst drei gewinnt, holt das Turnier. Steht es 2:2, entscheidet ein fünftes Spiel.',
+    name: 'Dein Name', host: 'Raum erstellen', or: 'oder beitreten', join: 'Beitreten', train: 'Training gegen den Bot', lang: 'English', back: 'Zurück zu Lichtschlinge',
+    'lobby.code': 'Raum-Code', copy: 'Kopieren', copied: 'Kopiert', 'lobby.go': 'Turnier starten', leave: 'Raum verlassen',
+    'lobby.wait': 'Warte auf deinen Gegner. Schick ihm den Code oder den Link.', 'lobby.ready': 'Alles bereit. Du startest das Turnier.', 'lobby.guest': 'Warte, bis der Host das Turnier startet.',
+    'draw.kicker': 'Die Ziehung', 'draw.title': 'Eure vier Spiele', 'draw.tb': 'Entscheidungsspiel', 'draw.tbt': '2:2 – ein Spiel entscheidet',
+    gameof: (a, b) => 'Spiel ' + a + ' von ' + b, tiebreak: 'Entscheidungsspiel', ready: 'Bereit', isready: 'bereit', notready: 'wartet',
+    auto: s => 'Startet automatisch in ' + s + ' s', winsgame: n => n + ' gewinnt', tourwin: n => n + ' gewinnt das Turnier!',
+    'final.kicker': 'Turniersieg', rematch: 'Revanche', menu: 'Menü', 'rematch.wait': 'Der Host kann eine Revanche starten.',
+    next: n => 'Weiter mit ' + n, nextdraw: 'Gleichstand – gleich wird ein Entscheidungsspiel gezogen.', toFinal: 'Das Turnier ist entschieden.',
+    left: 'Dein Gegner hat das Turnier verlassen.', lost: 'Die Verbindung zum Host ist abgerissen.',
+    creating: 'Raum wird erstellt …', connecting: c => 'Verbinde mit ' + c + ' …', noAnswer: c => 'Raum ' + c + ' antwortet nicht.', full: 'Der Raum ist schon voll.',
+    'err.code5': 'Der Code hat fünf Zeichen.', 'err.lib': 'Die Netzwerk-Bibliothek konnte nicht geladen werden.', 'err.nortc': 'Dieser Browser kann keine direkten Verbindungen (WebRTC).',
+    'err.room404': c => 'Raum ' + c + ' gibt es nicht (mehr).', 'err.signal': 'Der Vermittlungsserver ist nicht erreichbar. Später noch einmal versuchen.', 'err.generic': t => 'Verbindungsfehler (' + t + ').',
+    bot: 'Bot', you: 'Du', 'name.default': 'Licht',
+    ot: 'Verlängerung', golden: 'Goldenes Tor', round: n => 'Runde ' + n, watch: 'Merken!', go: 'Los!', len: n => 'Länge ' + n,
+    'sound.all': 'TON', 'sound.fx': 'FX', 'sound.off': 'AUS'
+  },
+  en: {
+    title: 'Tournament', 'start.lead': 'Two lights, four random minigames out of twelve. First to win three takes the tournament. At 2:2 a fifth game decides.',
+    name: 'Your name', host: 'Create room', or: 'or join', join: 'Join', train: 'Practice against the bot', lang: 'Deutsch', back: 'Back to Lichtschlinge',
+    'lobby.code': 'Room code', copy: 'Copy', copied: 'Copied', 'lobby.go': 'Start tournament', leave: 'Leave room',
+    'lobby.wait': 'Waiting for your opponent. Send them the code or the link.', 'lobby.ready': 'All set. You start the tournament.', 'lobby.guest': 'Waiting for the host to start the tournament.',
+    'draw.kicker': 'The draw', 'draw.title': 'Your four games', 'draw.tb': 'Decider', 'draw.tbt': '2:2 – one game decides',
+    gameof: (a, b) => 'Game ' + a + ' of ' + b, tiebreak: 'Deciding game', ready: 'Ready', isready: 'ready', notready: 'waiting',
+    auto: s => 'Starts automatically in ' + s + ' s', winsgame: n => n + ' wins', tourwin: n => n + ' wins the tournament!',
+    'final.kicker': 'Champion', rematch: 'Rematch', menu: 'Menu', 'rematch.wait': 'The host can start a rematch.',
+    next: n => 'Up next: ' + n, nextdraw: 'Tied – a deciding game is drawn next.', toFinal: 'The tournament is decided.',
+    left: 'Your opponent left the tournament.', lost: 'The connection to the host was lost.',
+    creating: 'Creating room …', connecting: c => 'Connecting to ' + c + ' …', noAnswer: c => 'Room ' + c + ' does not answer.', full: 'The room is already full.',
+    'err.code5': 'The code has five characters.', 'err.lib': 'The network library could not be loaded.', 'err.nortc': 'This browser cannot make direct connections (WebRTC).',
+    'err.room404': c => 'Room ' + c + ' does not exist (any more).', 'err.signal': 'The connection broker is unreachable. Try again later.', 'err.generic': t => 'Connection error (' + t + ').',
+    bot: 'Bot', you: 'You', 'name.default': 'Light',
+    ot: 'Overtime', golden: 'Golden goal', round: n => 'Round ' + n, watch: 'Watch!', go: 'Go!', len: n => 'Length ' + n,
+    'sound.all': 'SND', 'sound.fx': 'FX', 'sound.off': 'OFF'
+  }
+};
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('lichtschlinge.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('lichtschlinge.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+let lang = store.get('lang', (navigator.language || 'de').toLowerCase().startsWith('de') ? 'de' : 'en');
+if (!I18N[lang]) lang = 'en';
+function t(key, ...a) { const v = key in I18N[lang] ? I18N[lang][key] : I18N.de[key]; return typeof v === 'function' ? v(...a) : v; }
+function applyLang() {
+  document.documentElement.lang = lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  updateMuteBtn();
+}
+const gname = id => GAME[id].name[lang];
+
+// ---------- Ton ----------
+let ac = null, master = null, soundMode = store.get('sound', 'all');
+function initAudio() {
+  if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
+  try {
+    ac = new (window.AudioContext || window.webkitAudioContext)();
+    master = ac.createGain(); master.gain.value = soundMode === 'off' ? 0 : 0.4;
+    const comp = ac.createDynamicsCompressor(); master.connect(comp); comp.connect(ac.destination);
+  } catch (e) { ac = null; }
+}
+function tone(f, dur, o = {}) {
+  if (!ac || soundMode === 'off') return;
+  const t0 = ac.currentTime + (o.delay || 0), osc = ac.createOscillator(), g = ac.createGain();
+  osc.type = o.type || 'sine'; osc.frequency.setValueAtTime(f, t0);
+  if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(o.vol || 0.2, t0 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  osc.connect(g); g.connect(master); osc.start(t0); osc.stop(t0 + dur + 0.05);
+}
+const sfx = {
+  pop: () => tone(880, 0.12, { to: 1320, vol: 0.12 }), loop: n => { for (let k = 0; k < Math.min(4, (n || 0) + 1); k++) tone(523 * Math.pow(1.26, k), 0.18, { delay: k * 0.05, type: 'triangle', vol: 0.12 }); },
+  hit: () => tone(300, 0.15, { to: 120, type: 'square', vol: 0.12 }), hurt: () => tone(220, 0.35, { to: 60, type: 'sawtooth', vol: 0.15 }),
+  goal: () => { tone(523, 0.2, { type: 'triangle' }); tone(659, 0.2, { delay: 0.08, type: 'triangle' }); tone(784, 0.35, { delay: 0.16, type: 'triangle' }); },
+  pick: () => tone(1046, 0.08, { vol: 0.1 }), wave: () => tone(160, 0.3, { to: 60, vol: 0.18 }), tick: () => tone(660, 0.05, { type: 'square', vol: 0.05 }),
+  dash: () => tone(400, 0.15, { to: 900, vol: 0.08 }), shot: () => tone(700, 0.1, { to: 350, type: 'triangle', vol: 0.08 }),
+  boom: () => tone(90, 0.5, { to: 40, type: 'sawtooth', vol: 0.22 }), miss: () => tone(140, 0.12, { type: 'square', vol: 0.1 }),
+  note: n => tone(392 * Math.pow(1.12, n % 8), 0.3, { type: 'triangle', vol: 0.14 }),
+  count: () => tone(440, 0.12, { type: 'square', vol: 0.08 }), start: () => tone(880, 0.3, { type: 'square', vol: 0.1 }),
+  win: () => [523, 659, 784, 1046].forEach((f, k) => tone(f, 0.4, { delay: k * 0.12, type: 'triangle', vol: 0.16 }))
+};
+// Musik: ein Stück pro Spiel (music/turnier/MGTxx_name.mp3), Menü MGT00, Sieg MGT99, sonst theme.mp3
+const MUSIC_DIR = 'music/turnier/', MUSIC_FALLBACK = 'music/theme.mp3';
+const MUSIC_MENU = MUSIC_DIR + 'MGT00_menue.mp3', MUSIC_WIN = MUSIC_DIR + 'MGT99_sieg.mp3';
+const musicFor = id => MUSIC_DIR + id + '_' + GAME[id].slug + '.mp3';
+let music = null, musicWant = '', musicBad = new Set();
+function setMusic(src) {
+  if (musicBad.has(src)) src = MUSIC_FALLBACK;
+  if (musicBad.has(src)) { if (music) { music.pause(); music = null; } musicWant = ''; return; }
+  if (src === musicWant) return;
+  musicWant = src;
+  if (music) music.pause();
+  const a = new Audio(src); a.loop = true; a.volume = 0;
+  a.addEventListener('error', () => { musicBad.add(src); if (musicWant === src) { musicWant = ''; setMusic(src); } });
+  music = a;
+}
+function musicTick(dt) {
+  if (!music) return;
+  const target = soundMode !== 'all' ? 0 : body.classList.contains('playing') ? 0.55 : 0.3;
+  music.volume = clamp(music.volume + (target - music.volume) * Math.min(1, dt * 2.5), 0, 1);
+  if (target > 0 && music.paused && ac) music.play().catch(() => {});
+  else if (target === 0 && music.volume < 0.01 && !music.paused) music.pause();
+}
+function updateMuteBtn() { $('mute').textContent = t('sound.' + soundMode); }
+function toggleMute() {
+  soundMode = soundMode === 'all' ? 'fx' : soundMode === 'fx' ? 'off' : 'all';
+  store.set('sound', soundMode); updateMuteBtn();
+  initAudio(); if (master) master.gain.value = soundMode === 'off' ? 0 : 0.4;
+}
+
+// ---------- Bildschirm ----------
+const cv = $('c'), ctx = cv.getContext('2d'), body = document.body;
+let W = 0, H = 0, DPR = 1, sc = 1, ox = 0, oy = 0;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  const top = 86;
+  sc = Math.min(W / AW, (H - top - 10) / AH);
+  ox = (W - AW * sc) / 2; oy = top + (H - top - AH * sc) / 2;
+  if (H - top < 300) { sc = Math.min(W / AW, H / AH); ox = (W - AW * sc) / 2; oy = (H - AH * sc) / 2; }
+}
+addEventListener('resize', resize); resize();
+
+// ---------- Eingabe ----------
+const mine = { mx: AW / 2, my: AH / 2, k: { w: 0, a: 0, s: 0, d: 0 }, ev: [] };
+const KEYMAP = { KeyW: 'w', ArrowUp: 'w', KeyA: 'a', ArrowLeft: 'a', KeyS: 's', ArrowDown: 's', KeyD: 'd', ArrowRight: 'd' };
+function setMouse(e) { mine.mx = (e.clientX - ox) / sc; mine.my = (e.clientY - oy) / sc; }
+addEventListener('pointermove', setMouse);
+addEventListener('pointerdown', e => {
+  initAudio(); setMouse(e);
+  if (e.button === 0 && T.ph === 'play' && !e.target.closest('button,input')) mine.ev.push('c');
+});
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') { if (e.target.id === 'code-in') joinRoom(); else if (e.target.id === 'name-in') hostRoom(); } return; }
+  const k = KEYMAP[e.code];
+  if (k) { mine.k[k] = 1; if (!e.repeat && (k === 'a' || k === 'd')) mine.ev.push(k); }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) mine.ev.push(' '); }
+  if (e.key === 'Shift' && !e.repeat) mine.ev.push('s');
+  if (e.code === 'KeyM' && !e.repeat) toggleMute();
+  if (e.key === 'Enter' && T.ph === 'intro') pressReady();
+  if (e.code.startsWith('Arrow')) e.preventDefault();
+});
+addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) mine.k[k] = 0; });
+addEventListener('blur', () => { mine.k = { w: 0, a: 0, s: 0, d: 0 }; });
+const kbits = k => (k.w ? 1 : 0) | (k.a ? 2 : 0) | (k.s ? 4 : 0) | (k.d ? 8 : 0);
+const unbits = b => ({ w: b & 1 ? 1 : 0, a: b & 2 ? 1 : 0, s: b & 4 ? 1 : 0, d: b & 8 ? 1 : 0 });
+
+// ---------- Zustand ----------
+// mode: none | host | client | train. Spieler 0 = Host (cyan), Spieler 1 = Gast oder Bot (pink).
+let mode = 'none', me = 0;
+let T = { ph: 'start', names: ['', ''], games: [], idx: 0, res: [], sc: [0, 0], ready: [0, 0], champ: -1, tb: false, note: '' };
+let phT = 0;            // Host: verbleibende Zeit der Phase
+let st = null;          // Host: Spielzustand
+const remote = { mx: AW / 2, my: AH / 2, k: { w: 0, a: 0, s: 0, d: 0 }, ev: [] };
+let lastGames = [];
+let fxOut = [];
+// Gast: Schnappschüsse zum Glätten
+let snapA = null, snapB = null, snapAt = 0, snapGap = 33;
+
+const PANELS = ['start', 'lobby', 'draw', 'intro', 'res', 'final'];
+function showPanel(id) { for (const p of PANELS) $(p).classList.toggle('off', p !== id); }
+function statusMsg(id, msg, ok) { const el = $(id); el.textContent = msg || ''; el.classList.toggle('ok', !!ok); }
+
+// ---------- Netzwerk ----------
+const PEER_SRC = window.LS_PEER_SRC || 'https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js';
+const ROOM_PREFIX = 'lichtschlinge-turnier-v1-';
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+let peer = null, conn = null, roomCode = '', lastRecv = 0;
+function loadPeer() {
+  return new Promise((res, rej) => {
+    if (window.Peer) return res();
+    const s = document.createElement('script'); s.src = PEER_SRC; s.onload = () => res(); s.onerror = () => rej(new Error('lib'));
+    document.head.appendChild(s);
+  });
+}
+function peerOptions() {
+  const q = new URLSearchParams(location.search), o = { debug: 0 };
+  if (q.get('peerhost')) { o.host = q.get('peerhost'); o.port = +q.get('peerport') || 9000; o.path = q.get('peerpath') || '/'; o.secure = q.get('peersecure') === '1'; }
+  return o;
+}
+function newCode() { let s = ''; for (let i = 0; i < 5; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
+function peerErrorText(e) {
+  const ty = e && e.type;
+  if (ty === 'peer-unavailable') return t('err.room404', roomCode);
+  if (ty === 'network' || ty === 'server-error' || ty === 'socket-error' || ty === 'socket-closed') return t('err.signal');
+  return t('err.generic', ty);
+}
+function myName() {
+  const n = $('name-in').value.trim().slice(0, 14) || t('name.default');
+  store.set('name', n); return n;
+}
+function send(m) { if (conn && conn.open) conn.send(m); }
+function disconnect() {
+  const c = conn, p = peer; conn = null; peer = null;
+  try { if (c) c.close(); } catch (e) {}
+  try { if (p) p.destroy(); } catch (e) {}
+}
+function canRTC() { if (!window.RTCPeerConnection) { statusMsg('start-status', t('err.nortc')); return false; } return true; }
+function busy(on) { $('host').disabled = $('join').disabled = on; }
+
+async function hostRoom() {
+  if (!canRTC()) return;
+  initAudio();
+  const name = myName();
+  busy(true); statusMsg('start-status', t('creating'), true);
+  try { await loadPeer(); } catch (e) { statusMsg('start-status', t('err.lib')); busy(false); return; }
+  const tryOpen = attempt => {
+    roomCode = newCode();
+    peer = new Peer(ROOM_PREFIX + roomCode, peerOptions());
+    peer.on('open', () => {
+      mode = 'host'; me = 0; busy(false); statusMsg('start-status', '');
+      T = newT([name, '']); enterLobby();
+    });
+    peer.on('connection', c => {
+      if (conn && conn.open) { c.on('open', () => { c.send({ t: 'full' }); setTimeout(() => c.close(), 300); }); return; }
+      c.on('data', m => hostRecv(c, m));
+      c.on('close', () => { if (conn === c) opponentLeft(); });
+      c.on('error', () => { if (conn === c) opponentLeft(); });
+    });
+    peer.on('error', e => {
+      if (e.type === 'unavailable-id' && attempt < 4) { peer.destroy(); tryOpen(attempt + 1); return; }
+      if (mode === 'none') { statusMsg('start-status', peerErrorText(e)); busy(false); try { peer.destroy(); } catch (x) {} peer = null; }
+      else statusMsg('lobby-status', peerErrorText(e));
+    });
+    peer.on('disconnected', () => { if (peer && !peer.destroyed) peer.reconnect(); });
+  };
+  tryOpen(0);
+}
+function hostRecv(c, m) {
+  if (!m || typeof m !== 'object') return;
+  if (m.t === 'hello') {
+    if (conn && conn.open && conn !== c) { c.send({ t: 'full' }); return; }
+    conn = c; lastRecv = performance.now();
+    T.names[1] = String(m.name || 'Licht').slice(0, 14);
+    c.send({ t: 'welcome' });
+    sfx.pick();
+    pushT();
+    return;
+  }
+  if (c !== conn) return;
+  lastRecv = performance.now();
+  if (m.t === 'in') {
+    remote.mx = +m.mx || 0; remote.my = +m.my || 0; remote.k = unbits(m.k | 0);
+    if (typeof m.ev === 'string' && T.ph === 'play') for (const ch of m.ev.slice(0, 40)) remote.ev.push(ch);
+  } else if (m.t === 'ready' && T.ph === 'intro') { T.ready[1] = 1; pushT(); }
+}
+function opponentLeft() {
+  conn = null;
+  if (mode !== 'host') return;
+  if (T.ph === 'lobby' || T.ph === 'start') { T.names[1] = ''; renderLobby(); return; }
+  if (T.ph !== 'final') { T.champ = 0; T.note = 'left'; setPhase('final'); }
+}
+
+async function joinRoom() {
+  if (!canRTC()) return;
+  initAudio();
+  const code = $('code-in').value.trim().toUpperCase();
+  if (code.length !== 5) { statusMsg('start-status', t('err.code5')); return; }
+  const name = myName();
+  roomCode = code; busy(true);
+  statusMsg('start-status', t('connecting', code), true);
+  try { await loadPeer(); } catch (e) { statusMsg('start-status', t('err.lib')); busy(false); return; }
+  peer = new Peer(peerOptions());
+  const fail = msg => { statusMsg('start-status', msg); busy(false); disconnect(); };
+  const timer = setTimeout(() => { if (mode === 'none' && peer) fail(t('noAnswer', code)); }, 15000);
+  peer.on('open', () => {
+    const c = peer.connect(ROOM_PREFIX + code, { reliable: true });
+    conn = c;
+    c.on('open', () => c.send({ t: 'hello', name }));
+    c.on('data', m => { clearTimeout(timer); lastRecv = performance.now(); clientRecv(m); });
+    c.on('close', () => connectionLost());
+    c.on('error', () => connectionLost());
+  });
+  peer.on('error', e => { clearTimeout(timer); if (mode === 'none') fail(peerErrorText(e)); else connectionLost(); });
+}
+function clientRecv(m) {
+  if (!m || typeof m !== 'object') return;
+  switch (m.t) {
+    case 'full': statusMsg('start-status', t('full')); busy(false); disconnect(); break;
+    case 'welcome': mode = 'client'; me = 1; busy(false); statusMsg('start-status', ''); break;
+    case 'T': applyT(m.T, m.pt); break;
+    case 's': {
+      const g = GAME[T.games[T.idx]];
+      if (!g) break;
+      const s = g.unpack ? g.unpack(snapB, m.s) : m.s;
+      snapA = snapB || s; snapB = s;
+      const now = performance.now(); snapGap = clamp(now - snapAt, 16, 100); snapAt = now;
+      for (const f of m.fx || []) playFx(f);
+      break;
+    }
+  }
+}
+function connectionLost() {
+  if (mode !== 'client') return;
+  const wasFinal = T.ph === 'final';
+  disconnect(); mode = 'none';
+  if (wasFinal) { statusMsg('final-note', t('lost'), true); $('rematch').hidden = true; return; }
+  goStart(); statusMsg('start-status', t('lost'));
+}
+setInterval(() => {
+  if (mode === 'host' && conn) send({ t: 'ping' });
+  if (mode === 'client' && conn && lastRecv && performance.now() - lastRecv > 6000) connectionLost();
+  if (mode === 'host' && conn && lastRecv && performance.now() - lastRecv > 8000 && T.ph !== 'lobby') { const c = conn; opponentLeft(); try { c.close(); } catch (e) {} }
+}, 1000);
+
+// ---------- Turnierablauf (Host) ----------
+function newT(names) { return { ph: 'lobby', names, games: [], idx: 0, res: [], sc: [0, 0], ready: [0, 0], champ: -1, tb: false, note: '' }; }
+const PHASE_TIME = { draw: 4.6, intro: 12, count: 3, res: 3.6 };
+function pushT() {
+  if (mode === 'host') send({ t: 'T', T, pt: phT });
+  applyT(T, phT);
+}
+function setPhase(ph) {
+  T.ph = ph; phT = PHASE_TIME[ph] || 0;
+  if (ph === 'intro') T.ready = [0, mode === 'train' ? 1 : 0];
+  if (ph === 'count') { st = GAME[T.games[T.idx]].init(); remote.ev.length = 0; mine.ev.length = 0; }
+  pushT();
+}
+function pickGames(n, exclude) {
+  let pool = GAMES.map(g => g.id).filter(id => !exclude.includes(id));
+  const out = [];
+  while (out.length < n && pool.length) out.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  return out;
+}
+function startTournament() {
+  const names = T.names.slice();
+  T = newT(names);
+  // Revanche bringt möglichst andere Spiele
+  T.games = pickGames(4, GAMES.length - lastGames.length >= 4 ? lastGames : []);
+  lastGames = T.games.slice();
+  setPhase('draw');
+}
+function hostPhaseTick(dt) {
+  if (T.ph === 'play') return;
+  if (!phT) return;
+  phT -= dt;
+  if (T.ph === 'intro' && T.ready[0] && T.ready[1]) phT = Math.min(phT, 0.4);
+  if (phT > 0) return;
+  phT = 0;
+  if (T.ph === 'draw') setPhase('intro');
+  else if (T.ph === 'intro') setPhase('count');
+  else if (T.ph === 'count') setPhase('play');
+  else if (T.ph === 'res') {
+    if (Math.max(T.sc[0], T.sc[1]) >= 3) { T.champ = T.sc[0] > T.sc[1] ? 0 : 1; setPhase('final'); }
+    else if (T.idx + 1 < T.games.length) { T.idx++; setPhase('intro'); }
+    else {
+      // 2:2 – Entscheidungsspiel aus den noch nicht gespielten
+      T.games.push(pickGames(1, T.games)[0]); T.tb = true; T.idx++;
+      setPhase('draw');
+    }
+  }
+}
+function gameOver(w) {
+  T.res[T.idx] = w; T.sc[w]++;
+  setPhase('res');
+}
+function pressReady() {
+  if (T.ph !== 'intro') return;
+  initAudio();
+  if (mode === 'client') { send({ t: 'ready' }); $('ready').disabled = true; }
+  else { T.ready[0] = 1; pushT(); }
+}
+
+// ---------- Anzeige der Phasen (beide Seiten) ----------
+let shownPh = '', phLocal = 0;
+function applyT(nt, pt) {
+  const prevPh = shownPh, prevIdx = T.idx;
+  if (mode === 'client') T = nt;
+  phLocal = pt || 0;
+  const ph = T.ph;
+  const gid = T.games[T.idx];
+  body.classList.toggle('ingame', ['count', 'play', 'res'].includes(ph));
+  body.classList.toggle('playing', ph === 'play');
+  $('count').hidden = ph !== 'count';
+  if (ph !== prevPh || T.idx !== prevIdx) {
+    if (ph === 'count' && mode === 'client') { snapA = snapB = null; }
+    if (ph === 'play') sfx.start();
+    if (ph === 'res') sfx.goal();
+    if (ph === 'final') sfx.win();
+  }
+  shownPh = ph;
+  // Musik
+  if (ph === 'final') setMusic(MUSIC_WIN);
+  else if (gid && ['intro', 'count', 'play', 'res'].includes(ph)) setMusic(musicFor(gid));
+  else if (ph !== 'start') setMusic(MUSIC_MENU);
+  switch (ph) {
+    case 'lobby': renderLobby(); showPanel('lobby'); break;
+    case 'draw': renderDraw(); showPanel('draw'); break;
+    case 'intro': renderIntro(); showPanel('intro'); break;
+    case 'count': case 'play': showPanel(null); renderStrip(); break;
+    case 'res': renderRes(); showPanel('res'); break;
+    case 'final': renderFinal(); showPanel('final'); break;
+  }
+}
+function renderLobby() {
+  $('room-code').textContent = roomCode || '-----';
+  const link = location.origin + location.pathname + '?t=' + roomCode;
+  $('invite-link').value = link;
+  $('invite').hidden = mode !== 'host';
+  $('lob-a').textContent = T.names[0] || '—';
+  const b = $('lob-b');
+  b.textContent = T.names[1] || '…'; b.classList.toggle('wait', !T.names[1]);
+  $('go').hidden = mode !== 'host';
+  $('go').disabled = !T.names[1];
+  statusMsg('lobby-status', mode === 'host' ? (T.names[1] ? t('lobby.ready') : t('lobby.wait')) : t('lobby.guest'), true);
+}
+function card(id, k, winner, delay) {
+  const g = GAME[id];
+  const el = document.createElement('div');
+  el.className = 'card' + (winner === 0 || winner === 1 ? ' w' + winner : '');
+  el.style.animationDelay = delay + 's';
+  el.innerHTML = '<span class="id"></span><span class="gn"></span><span class="wn"></span>';
+  el.children[0].textContent = id + (k ? ' · ' + k : '');
+  el.children[1].textContent = g.name[lang];
+  el.children[2].textContent = winner === 0 || winner === 1 ? T.names[winner] : '';
+  return el;
+}
+function renderDraw() {
+  const box = $('draw-cards'); box.innerHTML = '';
+  if (T.tb) {
+    $('draw-kicker').textContent = t('draw.tbt'); $('draw-title').textContent = t('draw.tb');
+    box.appendChild(card(T.games[T.games.length - 1], '', -1, 0.6));
+  } else {
+    $('draw-kicker').textContent = t('draw.kicker'); $('draw-title').textContent = t('draw.title');
+    T.games.slice(0, 4).forEach((id, k) => box.appendChild(card(id, k + 1, -1, 0.4 + k * 0.7)));
+  }
+  [0, 1, 2, 3].forEach(k => setTimeout(() => { if (T.ph === 'draw') sfx.note(k * 2); }, (T.tb ? 600 : 400 + k * 700)));
+}
+function renderIntro() {
+  const id = T.games[T.idx], g = GAME[id];
+  $('intro-kicker').textContent = id + ' · ' + (T.tb && T.idx === 4 ? t('tiebreak') : t('gameof', T.idx + 1, 4));
+  $('intro-name').textContent = g.name[lang];
+  $('intro-goal').textContent = g.goal[lang];
+  $('intro-ctrl').textContent = g.ctrl[lang];
+  const r0 = $('rd0'), r1 = $('rd1');
+  r0.textContent = T.names[0] + ': ' + (T.ready[0] ? t('isready') : t('notready')); r0.className = T.ready[0] ? 'ok0' : '';
+  r1.textContent = T.names[1] + ': ' + (T.ready[1] ? t('isready') : t('notready')); r1.className = T.ready[1] ? 'ok1' : '';
+  $('ready').disabled = !!T.ready[me];
+}
+function renderRes() {
+  const w = T.res[T.idx];
+  $('res-kicker').textContent = T.games[T.idx] + ' · ' + gname(T.games[T.idx]);
+  const h = $('res-title'); h.textContent = t('winsgame', T.names[w]); h.className = w === 1 ? 'p1' : '';
+  $('res-a').textContent = T.sc[0]; $('res-b').textContent = T.sc[1];
+  let next;
+  if (Math.max(T.sc[0], T.sc[1]) >= 3) next = t('toFinal');
+  else if (T.idx + 1 < T.games.length) next = t('next', gname(T.games[T.idx + 1]));
+  else next = t('nextdraw');
+  $('res-next').textContent = next;
+}
+function renderFinal() {
+  const w = T.champ;
+  const h = $('final-title'); h.textContent = t('tourwin', T.names[w]); h.className = w === 1 ? 'p1' : '';
+  $('fin-a').textContent = T.sc[0]; $('fin-b').textContent = T.sc[1];
+  const box = $('final-cards'); box.innerHTML = '';
+  T.games.forEach((id, k) => { const el = card(id, k + 1, T.res[k], 0.1 + k * 0.12); if (T.res[k] === undefined) el.classList.add('skip'); box.appendChild(el); });
+  $('rematch').hidden = mode === 'client' || (mode === 'host' && !conn);
+  statusMsg('final-note', T.note === 'left' ? t('left') : mode === 'client' ? t('rematch.wait') : '', true);
+}
+function renderStrip() {
+  const s = $('hud-strip'); s.innerHTML = '';
+  T.games.forEach((id, k) => {
+    const el = document.createElement('span');
+    if (T.res[k] === 0 || T.res[k] === 1) el.className = 'w' + T.res[k]; else if (k === T.idx) el.className = 'cur';
+    s.appendChild(el);
+  });
+  $('hud-tour').textContent = T.sc[0] + ' : ' + T.sc[1];
+  $('hud-n0').textContent = T.names[0]; $('hud-n1').textContent = T.names[1];
+  $('hud-game').textContent = T.games[T.idx] + ' · ' + gname(T.games[T.idx]);
+}
+function midText(m) {
+  if (m === 'overtime') return t('ot');
+  if (m === 'golden') return t('golden');
+  if (m === 'watch' || m === 'go') return t(m);
+  if (typeof m === 'string' && m.startsWith('round:')) return t('round', m.slice(6));
+  if (typeof m === 'string' && m.startsWith('len:')) return t('len', m.slice(4));
+  return m;
+}
+let hudKey = '';
+function updateHud(s) {
+  const g = GAME[T.games[T.idx]];
+  if (!g || !s) return;
+  const h = g.hud(s), key = h.a + '|' + h.b + '|' + h.mid;
+  if (key === hudKey) return;
+  hudKey = key;
+  $('hud-a').textContent = h.a; $('hud-b').textContent = h.b; $('hud-mid').textContent = midText(h.mid);
+}
+
+// ---------- Effekte ----------
+let parts = [], texts = [], rings = [], shake = 0;
+function burst(x, y, h, n, s0, s1) {
+  for (let k = 0; k < n; k++) { const a = rand(0, TAU), v = rand(s0, s1); parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: rand(0.4, 0.9), h }); }
+}
+function playFx(f) {
+  if (f.only !== undefined && f.only !== me) return;
+  switch (f.k) {
+    case 'pop': burst(f.x, f.y, f.h, 10, 80, 260); sfx.pop(); break;
+    case 'loop': sfx.loop(f.big); break;
+    case 'steal': burst(f.x, f.y, f.h, 24, 100, 400); rings.push({ x: f.x, y: f.y, r: 10, h: f.h, life: 0.5 }); sfx.hit(); shake = 8; break;
+    case 'hurt': burst(f.x, f.y, f.h, 26, 80, 420); sfx.hurt(); shake = 10; break;
+    case 'hit': burst(f.x, f.y, f.h, 14, 80, 300); sfx.hit(); shake = Math.max(shake, 4); break;
+    case 'goal': burst(f.x, f.y, f.h, 40, 120, 520); rings.push({ x: f.x, y: f.y, r: 20, h: f.h, life: 0.7 }); sfx.goal(); shake = 12; break;
+    case 'wave': rings.push({ x: f.x, y: f.y, r: 10, h: f.h, life: f.small ? 0.25 : 0.45, max: f.small ? 70 : 220 }); sfx.wave(); break;
+    case 'pick': burst(f.x, f.y, f.h, 6, 40, 140); sfx.pick(); break;
+    case 'text': texts.push({ x: f.x, y: f.y, s: f.s, h: f.h, life: 1 }); break;
+    case 'dash': sfx.dash(); break;
+    case 'shot': sfx.shot(); break;
+    case 'boom': burst(f.x, f.y, f.h, 30, 100, 500); sfx.boom(); shake = 10; break;
+    case 'tick': sfx.tick(); break;
+    case 'miss': sfx.miss(); break;
+    case 'note': sfx.note(f.n); break;
+  }
+}
+function updateFx(dt) {
+  for (const p of parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 1 - dt * 2.5; p.vy *= 1 - dt * 2.5; p.life -= dt; }
+  parts = parts.filter(p => p.life > 0);
+  for (const x of texts) { x.y -= 40 * dt; x.life -= dt; }
+  texts = texts.filter(x => x.life > 0);
+  for (const r of rings) { r.r += ((r.max || 220) / 0.45) * dt; r.life -= dt; }
+  rings = rings.filter(r => r.life > 0);
+  shake = Math.max(0, shake - dt * 30);
+}
+
+// ---------- Gast: Glätten zwischen zwei Schnappschüssen ----------
+function lerpDeep(a, b, f) {
+  if (a === undefined || a === null || typeof b !== 'object' || b === null) return b;
+  if (Array.isArray(b)) {
+    if (!Array.isArray(a) || a.length !== b.length) return b;
+    return b.map((v, i) => (v && typeof v === 'object' && a[i] && a[i].id !== v.id) ? v : lerpDeep(a[i], v, f));
+  }
+  const o = {};
+  for (const k in b) {
+    const v = b[k], w = a[k];
+    if (typeof v === 'number' && typeof w === 'number' && (k === 'x' || k === 'y') && Math.abs(v - w) < 300) o[k] = w + (v - w) * f;
+    else if (v && typeof v === 'object' && !(k === 'tr' || k === 'g')) o[k] = lerpDeep(w, v, f);
+    else o[k] = v;
+  }
+  return o;
+}
+function clientView(now) {
+  if (!snapB) return null;
+  const f = clamp((now - snapAt) / snapGap, 0, 1);
+  return lerpDeep(snapA, snapB, f);
+}
+const round1 = (k, v) => typeof v === 'number' ? Math.round(v * 10) / 10 : v;
+
+// ---------- Bot fürs Training ----------
+const bot = { tx: AW * 0.75, ty: AH / 2, nt: 0, ct: 0, kt: 0, key: 'a' };
+function botInput(dt) {
+  const g = T.games[T.idx], q = remote, s = st, p = s && s.p ? s.p[1] : null;
+  bot.nt -= dt; bot.ct -= dt; bot.kt -= dt;
+  if (bot.nt <= 0) { bot.nt = rand(0.6, 1.4); bot.tx = rand(AW * 0.1, AW * 0.9); bot.ty = rand(AH * 0.1, AH * 0.9); }
+  let tx = bot.tx, ty = bot.ty;
+  const foe = s && s.p ? s.p[0] : null;
+  if (g === 'MGT02' && s.b) { tx = s.b.x > AW / 2 ? s.b.x + 30 : AW - 180; ty = s.b.y; if (p && Math.hypot(s.b.x - p.x, s.b.y - p.y) < 90 && bot.ct <= 0) { q.ev.push(' '); bot.ct = 0.9; } }
+  else if (g === 'MGT09' && s.core) { const c = s.core; if (c.h === 1) { tx = AW - foe.x; ty = AH - foe.y; } else { tx = c.x; ty = c.y; } if (bot.ct <= 0 && c.h === 0) { q.ev.push('s'); bot.ct = 2.6; } }
+  else if (g === 'MGT05' && foe) { tx = foe.x; ty = foe.y; if (p && Math.hypot(foe.x - p.x, foe.y - p.y) < 200 && bot.ct <= 0) { q.ev.push('c'); bot.ct = 1.1; } const d = Math.hypot(tx - AW / 2, ty - AH / 2); if (d > s.R * 0.6) { tx = AW / 2 + (tx - AW / 2) * 0.5; ty = AH / 2 + (ty - AH / 2) * 0.5; } }
+  else if (g === 'MGT04' && s.s && s.s.length && p) { let best = s.s[0], bd = 1e9; for (const x of s.s) { const d = Math.hypot(x.x - p.x, x.y - p.y); if (d < bd) { bd = d; best = x; } } tx = best.x; ty = best.y; if (foe && Math.hypot(foe.x - p.x, foe.y - p.y) < 160 && bot.ct <= 0) { tx = foe.x; ty = foe.y; q.ev.push('s'); bot.ct = 2.6; } }
+  else if (g === 'MGT06' && s.ph === 'go' && p) { const n = s.nodes[s.seq[s.prog[1]]]; if (n && Math.random() < 0.995) { tx = n.x; ty = n.y; } }
+  else if (g === 'MGT07' && p) { tx = p.x + Math.cos(p.a) * 200; ty = p.y + Math.sin(p.a) * 200; const m = 160; if (tx < m || tx > AW - m || ty < m || ty > AH - m) { tx = AW / 2; ty = AH / 2; } }
+  else if (g === 'MGT10') { if (bot.kt <= 0) { bot.kt = rand(0.1, 0.2); q.ev.push(bot.key); bot.key = bot.key === 'a' ? 'd' : 'a'; } }
+  else if ((g === 'MGT08' || g === 'MGT11') && foe && p) {
+    tx = foe.x; ty = foe.y;
+    if (bot.ct <= 0) { q.ev.push('c'); bot.ct = rand(0.6, 1.3); }
+    const want = g === 'MGT11' ? { x: s.o.some(o => o.held === 1) ? AW * 0.75 : (s.o.filter(o => o.held < 0 && o.x > AW / 2 && !o.live)[0] || { x: AW * 0.75 }).x, y: (s.o.filter(o => o.held < 0 && o.x > AW / 2 && !o.live)[0] || bot).y } : { x: bot.tx, y: bot.ty };
+    q.k = { w: want.y < p.y - 20 ? 1 : 0, s: want.y > p.y + 20 ? 1 : 0, a: want.x < p.x - 20 ? 1 : 0, d: want.x > p.x + 20 ? 1 : 0 };
+    if (g === 'MGT11' && bot.kt <= 0 && s.o.some(o => o.live && o.o === 0 && Math.hypot(o.x - p.x, o.y - p.y) < 120)) { q.ev.push(' '); bot.kt = 1; }
+  }
+  else if (bot.ct <= 0) { q.ev.push('c'); bot.ct = rand(1, 3); }
+  if (g === 'MGT12' && bot.ct <= 0) { q.ev.push('c'); bot.ct = rand(1.5, 3); }
+  q.mx += (tx - q.mx) * Math.min(1, dt * 6); q.my += (ty - q.my) * Math.min(1, dt * 6);
+}
+
+// ---------- Simulation (Host und Training) ----------
+const STEP = 1 / 60;
+let acc = 0, lastSnap = 0, lastIn = 0;
+function hostSim(dt, now) {
+  hostPhaseTick(dt);
+  if (T.ph === 'play' && st) {
+    acc = Math.min(acc + dt, 0.25);
+    const g = GAME[T.games[T.idx]];
+    while (acc >= STEP && T.ph === 'play') {
+      acc -= STEP;
+      if (mode === 'train') botInput(STEP);
+      const fx = [];
+      g.step(st, [mine, remote], STEP, fx);
+      mine.ev.length = 0; remote.ev.length = 0;
+      for (const f of fx) playFx(f);
+      fxOut.push(...fx);
+      const w = g.winner(st);
+      if (w === 0 || w === 1) { sendSnap(); gameOver(w); }
+    }
+  }
+  if (mode === 'host' && ['count', 'play', 'res'].includes(T.ph) && now - lastSnap > 33) sendSnap();
+}
+function sendSnap() {
+  lastSnap = performance.now();
+  if (mode !== 'host' || !st) { fxOut.length = 0; return; }
+  const g = GAME[T.games[T.idx]];
+  const packed = g.pack ? g.pack(st) : st;
+  const s = JSON.parse(JSON.stringify(packed, round1));
+  send({ t: 's', s, fx: fxOut.splice(0) });
+}
+
+// ---------- Zeichnen ----------
+let stars = [];
+for (let k = 0; k < 120; k++) stars.push({ x: Math.random(), y: Math.random(), s: Math.random() * 1.4 + 0.3, tw: Math.random() * TAU });
+function drawBg(now) {
+  ctx.fillStyle = '#06040f'; ctx.fillRect(0, 0, W, H);
+  for (const s of stars) { ctx.fillStyle = 'rgba(236,232,255,' + (0.25 + 0.2 * Math.sin(now / 900 + s.tw)) + ')'; ctx.fillRect(s.x * W, s.y * H, s.s, s.s); }
+}
+function drawArena(view, now) {
+  ctx.save();
+  const sx = shake ? rand(-shake, shake) : 0, sy = shake ? rand(-shake, shake) : 0;
+  ctx.translate(ox + sx, oy + sy); ctx.scale(sc, sc);
+  // Spielfeld mit feinem Gitter
+  ctx.fillStyle = 'rgba(16,10,36,.55)'; ctx.fillRect(0, 0, AW, AH);
+  ctx.strokeStyle = 'rgba(143,134,184,.07)'; ctx.lineWidth = 1; ctx.beginPath();
+  for (let x = 50; x < AW; x += 50) { ctx.moveTo(x, 0); ctx.lineTo(x, AH); }
+  for (let y = 50; y < AH; y += 50) { ctx.moveTo(0, y); ctx.lineTo(AW, y); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(79,240,255,.35)'; ctx.lineWidth = 2; ctx.strokeRect(0, 0, AW, AH);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, 0, AW, AH); ctx.clip();
+  const g = GAME[T.games[T.idx]];
+  if (view && g) g.draw(ctx, view, mode === 'train' ? 0 : me);
+  for (const r of rings) U.ring(ctx, r.x, r.y, r.r, r.h, Math.max(0, r.life * 1.6), 3);
+  for (const p of parts) { ctx.fillStyle = U.hsl(p.h, 100, 70, Math.min(1, p.life * 1.6)); ctx.fillRect(p.x - 2, p.y - 2, 4, 4); }
+  for (const x of texts) U.label(ctx, x.s, x.x, x.y, 22, U.hsl(x.h, 100, 75, Math.min(1, x.life * 1.5)));
+  ctx.restore();
+  // eigener Zeiger
+  if (T.ph === 'play') { ctx.strokeStyle = 'rgba(255,216,79,.7)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(mine.mx, mine.my, 6, 0, TAU); ctx.stroke(); }
+  ctx.restore();
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - lastFrame) / 1000); lastFrame = now;
+  if (mode === 'host' || mode === 'train') hostSim(dt, now);
+  if (mode === 'client') {
+    if (phLocal > 0) phLocal = Math.max(0, phLocal - dt);
+    if (now - lastIn > 33 && conn) {
+      lastIn = now;
+      send({ t: 'in', mx: Math.round(mine.mx), my: Math.round(mine.my), k: kbits(mine.k), ev: T.ph === 'play' ? mine.ev.join('') : '' });
+      mine.ev.length = 0;
+    }
+  }
+  updateFx(dt);
+  musicTick(dt);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  drawBg(now);
+  if (['count', 'play', 'res'].includes(T.ph)) {
+    const view = mode === 'client' ? clientView(now) : st;
+    drawArena(view, now);
+    updateHud(view);
+    if (T.ph === 'count') {
+      const left = mode === 'client' ? phLocal : phT;
+      const n = Math.max(1, Math.ceil(left));
+      const el = $('count');
+      if (el.textContent !== String(n)) { el.textContent = n; sfx.count(); }
+    }
+  }
+  if (T.ph === 'intro') {
+    const left = Math.ceil(mode === 'client' ? phLocal : phT);
+    const s = t('auto', Math.max(0, left));
+    if ($('intro-auto').textContent !== s) $('intro-auto').textContent = s;
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------- Menü ----------
+function goStart() {
+  disconnect(); mode = 'none'; me = 0; st = null;
+  T = { ph: 'start', names: ['', ''], games: [], idx: 0, res: [], sc: [0, 0], ready: [0, 0], champ: -1, tb: false, note: '' };
+  body.classList.remove('ingame', 'playing'); $('count').hidden = true;
+  shownPh = 'start'; busy(false);
+  showPanel('start');
+  setMusic(MUSIC_MENU);
+}
+function enterLobby() { applyT(T, 0); }
+function startTraining() {
+  initAudio();
+  mode = 'train'; me = 0;
+  T = newT([myName(), t('bot')]);
+  lastGames = [];
+  const q = new URLSearchParams(location.search).get('spiel');
+  if (q && GAME[q.toUpperCase()]) {
+    // Einzelnes Spiel testen: ?spiel=MGT05
+    T.games = [q.toUpperCase()]; lastGames = T.games.slice();
+    while (T.games.length < 4) T.games.push(pickGames(1, T.games)[0]);
+    setPhase('intro');
+  } else startTournament();
+}
+$('host').addEventListener('click', hostRoom);
+$('join').addEventListener('click', joinRoom);
+$('train').addEventListener('click', startTraining);
+$('back').addEventListener('click', () => { location.href = 'index.html'; });
+$('lang').addEventListener('click', () => { lang = lang === 'de' ? 'en' : 'de'; store.set('lang', lang); applyLang(); });
+$('go').addEventListener('click', () => { if (mode === 'host' && conn) startTournament(); });
+$('leave').addEventListener('click', goStart);
+$('ready').addEventListener('click', pressReady);
+$('rematch').addEventListener('click', () => { if (mode === 'host' && conn) startTournament(); else if (mode === 'train') { T.names = [T.names[0], t('bot')]; startTournament(); } });
+$('to-menu').addEventListener('click', goStart);
+$('mute').addEventListener('click', toggleMute);
+$('copy').addEventListener('click', () => {
+  const inp = $('invite-link'); inp.select();
+  (navigator.clipboard ? navigator.clipboard.writeText(inp.value) : Promise.reject()).catch(() => document.execCommand('copy'));
+  $('copy').textContent = t('copied'); setTimeout(() => { $('copy').textContent = t('copy'); }, 1400);
+});
+$('code-in').addEventListener('input', e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
+$('name-in').value = store.get('name', '');
+{
+  const code = new URLSearchParams(location.search).get('t');
+  if (code) { $('code-in').value = code.toUpperCase().slice(0, 5); setTimeout(() => $('name-in').focus(), 50); }
+}
+applyLang();
+setMusic(MUSIC_MENU);
+</script>

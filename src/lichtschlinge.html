@@ -162,6 +162,7 @@ body.playing #mute { opacity: .35; }
       <button class="go" id="start" type="button" data-i18n="menu.solo">Allein spielen</button>
       <button class="alt" id="to-arena" type="button" data-i18n="menu.arena">Arena</button>
       <button class="alt" id="to-mp" type="button" data-i18n="menu.friends">Mit Freunden</button>
+      <button class="alt" id="to-tour" type="button" data-i18n="menu.tour">Turnier 1 gegen 1</button>
     </div>
     <p class="small"><span data-i18n="menu.best">Rekord allein:</span> <span id="menu-best">0</span></p>
     <div class="row">
@@ -278,7 +279,7 @@ const I18N = {
     'r.click': 'Klick', 'r.click.d': 'Schockwelle stößt Gegner weg, lädt sich durch Treffer auf.',
     'r.chain': 'Kette', 'r.chain.d': 'Jede volle Schlinge erhöht den Multiplikator und verlängert den Schweif.',
     'r.warn': 'Achtung', 'r.warn.d': 'Eine Berührung und es ist vorbei. Rote Klingen zerschneiden den Schweif.',
-    'menu.solo': 'Allein spielen', 'menu.arena': 'Arena', 'menu.friends': 'Mit Freunden', 'menu.best': 'Rekord allein:',
+    'menu.solo': 'Allein spielen', 'menu.arena': 'Arena', 'menu.friends': 'Mit Freunden', 'menu.tour': 'Turnier 1 gegen 1', 'menu.best': 'Rekord allein:',
     'ctrl.tilt': 'Steuerung: Neigen', 'ctrl.touch': 'Steuerung: Finger', 'hint.noTilt': 'Neigen ist hier nicht verfügbar – steuere mit dem Finger',
     'hint.tilt': 'Neig das Handy – dein Licht rollt wie eine Kugel', 'hint.tap': 'Tippen: Schockwelle, wenn der Ring voll ist',
     'menu.quit': 'Beenden', 'menu.lang': 'English', 'menu.legal': 'Impressum', 'menu.privacy': 'Datenschutz',
@@ -330,7 +331,7 @@ const I18N = {
     'r.click': 'Click', 'r.click.d': 'A shockwave pushes enemies away. It recharges as you catch them.',
     'r.chain': 'Chain', 'r.chain.d': 'Every loop that catches something raises the multiplier and lengthens your trail.',
     'r.warn': 'Careful', 'r.warn.d': 'One touch and it’s over. Red blades cut your trail.',
-    'menu.solo': 'Play solo', 'menu.arena': 'Arena', 'menu.friends': 'With friends', 'menu.best': 'Solo best:',
+    'menu.solo': 'Play solo', 'menu.arena': 'Arena', 'menu.friends': 'With friends', 'menu.tour': '1v1 tournament', 'menu.best': 'Solo best:',
     'ctrl.tilt': 'Controls: tilt', 'ctrl.touch': 'Controls: touch', 'hint.noTilt': 'Tilt isn’t available here – steer with your finger',
     'hint.tilt': 'Tilt your phone – your light rolls like a ball', 'hint.tap': 'Tap: shockwave when the ring is full',
     'menu.quit': 'Quit', 'menu.lang': 'Deutsch', 'menu.legal': 'Legal notice', 'menu.privacy': 'Privacy',
@@ -1782,6 +1783,7 @@ $('to-arena').addEventListener('click', () => { state = 'arena'; showPanel('aren
 $('arena-back').addEventListener('click', () => goMenu());
 $('arena-join').addEventListener('click', joinArena);
 $('arena-name').addEventListener('keydown', e => { if (e.key === 'Enter') joinArena(); });
+$('to-tour').addEventListener('click', () => { location.href = 'turnier.html'; });
 $('to-mp').addEventListener('click', () => { state = 'mp'; showPanel('mp'); mpStatus(''); mpAvailable(); setTimeout(() => $('name-in').focus(), 50); });
 $('mp-back').addEventListener('click', () => { if (peer) disconnect(); goMenu(); });
 $('host').addEventListener('click', hostRoom);
